@@ -1,0 +1,19 @@
+{
+  "name": "taptoebeats",
+  "version": "1.0.0",
+  "description": "TapToBeats - tap-along beat videos: beat finder, pixel-art game renderer, 9:16 recorder",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/chart.test.mjs",
+    "serve": "npx --yes serve -l 3000 .",
+    "render:night": "node tools/render-video.mjs --song assets/audio/demo-night.mp3 --start 0 --dur 50 --world night --out docs/videos/taptoebeats-do-i-wanna-know-night.mp4",
+    "render:sunset": "node tools/render-video.mjs --song assets/audio/demo-sunset.mp3 --start 0 --dur 50 --world sunset --out docs/videos/taptoebeats-high-hopes-sunset.mp4"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  }
+}
