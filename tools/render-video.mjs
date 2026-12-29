@@ -19,6 +19,15 @@ const fps = parseInt(args.fps ?? '30', 10);
 const stills = args.stills ? args.stills.split(',') : null;
 
 const fontPath = path.resolve('assets/fonts/PressStart2P.ttf');
+if (!fs.existsSync(fontPath)) {
+  // the font is not committed (it is a third-party binary): fetch it once
+  fs.mkdirSync(path.dirname(fontPath), { recursive: true });
+  const url = 'https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/pressstart2p/PressStart2P-Regular.ttf';
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('could not download the font: HTTP ' + r.status);
+  fs.writeFileSync(fontPath, Buffer.from(await r.arrayBuffer()));
+  console.log('downloaded font to', fontPath);
+}
 GlobalFonts.registerFromPath(fontPath, 'Press Start 2P');
 
 const { samples, sampleRate } = decodeMono(song, 22050);

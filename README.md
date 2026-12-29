@@ -4,9 +4,9 @@ Tap-along beat videos. Load a song, and the app finds the beats, places the taps
 on the real beat, and plays a pixel-art stomp game in 9:16. Record it with the
 song audio.
 
-Two finished videos are in [`docs/videos/`](docs/videos):
+Two finished videos are described in [`docs/VIDEOS.md`](docs/VIDEOS.md):
 
-| video | world | length | size |
+| video | world | length | format |
 | --- | --- | --- | --- |
 | `taptoebeats-do-i-wanna-know-night.mp4` | night city, rain, moon | 50 s | 1080x1920, 30 fps, H.264 + AAC |
 | `taptoebeats-high-hopes-sunset.mp4` | bright pixel sunset street | 50 s | 1080x1920, 30 fps, H.264 + AAC |
@@ -14,14 +14,16 @@ Two finished videos are in [`docs/videos/`](docs/videos):
 ## Run the app
 
 ```bash
-npm install          # @napi-rs/canvas is only needed by the offline renderer
 npx serve -l 3000 .  # any static server works; ES modules need http(s)
 ```
 
-Open the page, press **Demo 1 / Demo 2** (or load any audio file), then **Play**.
+The app has no build step. The pixel font (Press Start 2P) is loaded from a CDN
+(jsDelivr). `npm install` is only needed by the offline video renderer.
+
+Open the page, load any audio file (or press Demo 1 / Demo 2 if you put
+`assets/audio/demo-night.mp3` and `demo-sunset.mp3` there), then **Play**.
 **Record 9:16** writes the whole song in real time: MP4 with H.264 + AAC when the
-browser supports it, WebM otherwise. The demo songs are the exact 50 s audio of
-the two finished videos.
+browser supports it, WebM otherwise.
 
 ## The beat finder: `chart()`
 
@@ -76,11 +78,19 @@ node tools/render-video.mjs --song path/to/song.wav --start 25 --dur 50 \
 The renderer draws every frame with the same `src/scene.js` code the app uses,
 pipes raw frames to ffmpeg (H.264, yuv420p) and muxes the trimmed song (AAC 160k,
 loudness-normalised). Frame times are a pure function of `t`, so a render is
-deterministic.
+deterministic. If the pixel font is missing it is downloaded once to
+`assets/fonts/PressStart2P.ttf`.
 
 Other tools: `tools/analyze.mjs` (tap count, tempo), `tools/pickstart.mjs` (best
 50 s window), `tools/verify.mjs` (compares stomp frames with audio onsets),
 `tools/beatcheck.py` (independent librosa onset and beat check).
+
+## The two finished videos
+
+See [`docs/VIDEOS.md`](docs/VIDEOS.md) for details, md5 sums and checks. The MP4s
+are not in git (binary size and song copyright): run the **Render the two 9:16
+videos** workflow from the Actions tab with your own song URLs, or run
+`tools/render-video.mjs` locally.
 
 ## Layout
 
@@ -89,6 +99,7 @@ index.html          the app
 src/chart.js        beat finder (no DOM, no deps)
 src/scene.js        9:16 pixel-art game renderer (plain canvas 2D)
 src/app.js          app wiring: load, play, record
+assets/audio/       optional demo songs (not in git)
 tools/              offline render + checks
 tests/              chart() tests
 ```
