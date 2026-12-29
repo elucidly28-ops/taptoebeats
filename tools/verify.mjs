@@ -2,7 +2,8 @@
 // - stomps: frames where the score text changes (one per hit)
 // - taps:   the tap times the renderer used (written next to the mp4)
 // - onsets: beats found in the encoded audio with a plain energy-rise detector
-// Reports how well stomps match taps (render timing) and taps match audio onsets.
+// Reports how well stomps match taps (render timing) and taps match audio onsets
+// (are the taps on the real beat?).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
@@ -38,25 +39,35 @@ for (let i = half; i < env.length - half; i++) {
 }
 
 // ---- score changes (stomps)
-const crop = spawnSync('ffmpeg', [
-  '-v', 'error', '-i', file, '-vf', 'crop=220:40:430:1580,format=gray', '-f', 'rawvideo', '-',
-], { maxBuffer: 1 << 30 });
-const raw = crop.stdout;
-const fsize = 220 * 40;
-const frames = Math.floor(raw.length / fsize);
-const rawChanges = [];
-let prev = null;
-for (let f = 0; f < frames; f++) {
-  const off = f * fsize;
-  if (prev) {
-    let diff = 0;
-    for (let i = 0; i < fsize; i += 3) diff += Math.abs(raw[off + i] - prev[i]);
-    if (diff / (fsize / 3) > 6) rawChanges.push(f / fps);
+// night/sunset show "N OF total" at y~1596, neon shows the big "N STEPS" counter
+// at y~1750. Try both boxes and keep the one that changes more often.
+function scoreChanges(cropSpec, w, h) {
+  const crop = spawnSync('ffmpeg', [
+    '-v', 'error', '-i', file, '-vf', `${cropSpec},format=gray`, '-f', 'rawvideo', '-',
+  ], { maxBuffer: 1 << 30 });
+  const raw = crop.stdout;
+  const fsize = w * h;
+  const frames = Math.floor(raw.length / fsize);
+  const out = [];
+  let prev = null;
+  for (let f = 0; f < frames; f++) {
+    const off = f * fsize;
+    if (prev) {
+      let diff = 0;
+      for (let i = 0; i < fsize; i += 3) diff += Math.abs(raw[off + i] - prev[i]);
+      if (diff / (fsize / 3) > 6) out.push(f / fps);
+    }
+    prev = raw.subarray(off, off + fsize);
   }
-  prev = raw.subarray(off, off + fsize);
+  const kept = [];
+  for (const c of out) if (!kept.length || c - kept[kept.length - 1] > 0.12) kept.push(c);
+  return { kept, frames };
 }
-const stomps = [];
-for (const c of rawChanges) if (!stomps.length || c - stomps[stomps.length - 1] > 0.12) stomps.push(c);
+const a1 = scoreChanges('crop=220:40:430:1580', 220, 40);
+const a2 = scoreChanges('crop=220:90:430:1700', 220, 90);
+const picked = a2.kept.length > a1.kept.length ? a2 : a1;
+const frames = picked.frames;
+const stomps = picked.kept;
 
 // ---- taps used by the renderer
 const jsonPath = file.replace(/\.mp4$/, '.timeline.json');
