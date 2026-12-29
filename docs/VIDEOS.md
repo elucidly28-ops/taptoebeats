@@ -6,10 +6,12 @@ loudness-normalised to -14 LUFS, with a 0.4 s fade in and 0.7 s fade out.
 They are rendered with `tools/render-video.mjs` from the same `src/scene.js` the
 app uses, so the app and the videos show the same game.
 
-| # | file | world | song | taps | scene start |
-| - | --- | --- | --- | --- | --- |
-| 1 | `taptoebeats-do-i-wanna-know-night.mp4` | night city, rain, moon, neon signs | Do I Wanna Know (Arctic Monkeys, 2013) | 110 | 25.12 s |
-| 2 | `taptoebeats-high-hopes-sunset.mp4` | pixel sunset street, shops, palms, cute animals | High Hopes (Panic! At The Disco, 2018) | 78 | 170.54 s |
+| # | file | world | song | taps | scene start | md5 | bytes |
+| - | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `taptoebeats-do-i-wanna-know-night.mp4` | night city, rain, moon, neon signs | Do I Wanna Know (Arctic Monkeys, 2013) | 110 | 25.121 s | `c241fda9a703a76ac32f818321725f76` | 9470266 |
+| 2 | `taptoebeats-high-hopes-sunset.mp4` | pixel sunset street, shops, palms, cute animals | High Hopes (Panic! At The Disco, 2018) | 78 | 170.536 s | `3038f872955752a4575f8f9e665b345b` | 7739359 |
+
+Both files: 50.000 s, h264 1080x1920 30/1 yuv420p, aac 44100 Hz stereo.
 
 Each video has: title + artist banner with a music box bar, the difficulty word
 (`STOMP ON THE BEAT` / `HARD`), a `GET READY 3 2 1 GO!` countdown, a one-point
@@ -44,5 +46,5 @@ so the countdown ends on a downbeat.
 - `python3 tools/beatcheck.py <file>` (librosa, an algorithm independent of
   `src/chart.js`): 100 % of taps are within 50 ms of a librosa onset in both
   videos (median 20.6 ms).
-- Frames taken every 5 s were opened and looked at: no blank frames, no text cut
-  off, title/feet/tiles/score present in every frame.
+- Frames every 5 s were opened and looked at: no blank frames, no text cut off,
+  title / feet / tiles / score present in every frame.
