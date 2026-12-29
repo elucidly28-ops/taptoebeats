@@ -1,8 +1,8 @@
-name: Render the two 9:16 videos
+name: Render the 9:16 videos
 
-# The two MP4s are not stored in git (binary files, ~9 MB each, and the song
+# The MP4s are not stored in git (binary files, ~9-11 MB each, and the song
 # audio is copyrighted). Run this workflow from the Actions tab with your own
-# song URLs; it renders both videos and commits them to docs/videos/.
+# song URLs; it renders all three videos and commits them to docs/videos/.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +18,12 @@ on:
       start_2:
         description: "Start time in seconds for video 2 (hint, snapped to a beat)"
         default: "170"
+      song_3:
+        description: "URL for video 3 (Faded, Alan Walker)"
+        required: true
+      start_3:
+        description: "Start time in seconds for video 3 (hint, snapped to a beat)"
+        default: "88"
 
 permissions:
   contents: write
@@ -41,10 +47,12 @@ jobs:
         env:
           SONG_1: ${{ inputs.song_1 }}
           SONG_2: ${{ inputs.song_2 }}
+          SONG_3: ${{ inputs.song_3 }}
         run: |
           mkdir -p work/audio
           python3 -m yt_dlp -x --audio-format wav -o "work/audio/song1.%(ext)s" "$SONG_1"
           python3 -m yt_dlp -x --audio-format wav -o "work/audio/song2.%(ext)s" "$SONG_2"
+          python3 -m yt_dlp -x --audio-format wav -o "work/audio/song3.%(ext)s" "$SONG_3"
       - name: Render video 1 (night)
         env:
           START_1: ${{ inputs.start_1 }}
@@ -57,10 +65,16 @@ jobs:
         run: |
           node tools/render-video.mjs --song work/audio/song2.wav --start "$START_2" --dur 50 \
             --world sunset --out docs/videos/taptoebeats-high-hopes-sunset.mp4
+      - name: Render video 3 (neon)
+        env:
+          START_3: ${{ inputs.start_3 }}
+        run: |
+          node tools/render-video.mjs --song work/audio/song3.wav --start "$START_3" --dur 50 \
+            --world neon --threshold 2.0 --out docs/videos/taptoebeats-faded-neon.mp4
       - name: Commit videos
         run: |
           git config user.name "taptoebeats-bot"
           git config user.email "taptoebeats-bot@users.noreply.github.com"
           git add docs/videos
-          git commit -m "Render the two 9:16 videos" || echo "nothing to commit"
+          git commit -m "Render the 9:16 videos" || echo "nothing to commit"
           git push
