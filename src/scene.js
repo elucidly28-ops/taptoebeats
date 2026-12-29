@@ -78,6 +78,12 @@ export const PAD_POS = {
   R: { x: PAD_X.R, y: PAD_Y },
 };
 
+function withPixels(ctx, fn) {
+  ctx.save();
+  fn();
+  ctx.restore();
+}
+
 // pixel text with chunky outline
 export function pixelText(ctx, text, x, y, size, fill, outline = '#10091f', align = 'center', outlineSize = null) {
   ctx.save();
@@ -143,7 +149,7 @@ export function drawFrame(ctx, t, timeline, world, opts = {}) {
   drawStreetProps(ctx, t, w);
   drawTiles(ctx, t, timeline, w);
   drawPads(ctx, t, timeline, w);
-  drawShoes(ctx, t, timeline, w);
+  drawShoes(ctx, t, timeline, w, opts);
   drawHud(ctx, t, timeline, w, opts);
   drawOverlays(ctx, t, timeline, w);
   ctx.restore();
@@ -159,12 +165,14 @@ function drawSky(ctx, t, w) {
 
   const rnd = mulberry32(w.id === 'night' ? 1234 : 99);
   if (w.id === 'night') {
+    // stars
     for (let i = 0; i < 150; i++) {
       const x = rnd() * W, y = rnd() * (HORIZON_Y - 40), s = rnd() < 0.85 ? 2 : 3;
       const tw = 0.55 + 0.45 * Math.sin(t * 2.2 + i);
       ctx.fillStyle = `rgba(255,255,255,${(0.25 + 0.5 * rnd()) * tw})`;
       ctx.fillRect(pxRound(x), pxRound(y), s, s);
     }
+    // moon
     ctx.save();
     ctx.fillStyle = '#fdf6d8';
     ctx.shadowColor = 'rgba(253,246,216,0.65)';
@@ -175,6 +183,7 @@ function drawSky(ctx, t, w) {
     ctx.beginPath(); ctx.arc(170, 282, 14, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(206, 320, 10, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(200, 268, 7, 0, Math.PI * 2); ctx.fill();
+    // rain
     const rr = mulberry32(7);
     ctx.strokeStyle = 'rgba(190,205,255,0.35)';
     ctx.lineWidth = 2;
@@ -188,6 +197,7 @@ function drawSky(ctx, t, w) {
       ctx.stroke();
     }
   } else {
+    // sun with stripes
     const sx = 800, sy = 330, sr = 175;
     const gSun = ctx.createLinearGradient(0, sy - sr, 0, sy + sr);
     gSun.addColorStop(0, '#fff0a8');
@@ -202,6 +212,7 @@ function drawSky(ctx, t, w) {
       ctx.fillRect(sx - sr, yy + 3, sr * 2, 4 + i * 2.2);
     }
     ctx.restore();
+    // clouds
     const cr = mulberry32(31);
     for (let i = 0; i < 9; i++) {
       const cx = cr() * W, cy = 90 + cr() * 330, cw = 90 + cr() * 130;
@@ -212,6 +223,7 @@ function drawSky(ctx, t, w) {
         ctx.fill();
       }
     }
+    // birds
     ctx.strokeStyle = 'rgba(80,40,60,0.55)';
     ctx.lineWidth = 3;
     for (let i = 0; i < 4; i++) {
@@ -226,6 +238,7 @@ function drawSky(ctx, t, w) {
 }
 
 function drawGround(ctx, t, w) {
+  // ground plane behind the road
   const g = ctx.createLinearGradient(0, HORIZON_Y, 0, H);
   g.addColorStop(0, w.id === 'night' ? '#1a1730' : '#8a4a63');
   g.addColorStop(1, w.id === 'night' ? '#120f24' : '#6d3450');
@@ -236,6 +249,7 @@ function drawGround(ctx, t, w) {
 function drawFarScene(ctx, t, w) {
   const rnd = mulberry32(w.id === 'night' ? 555 : 777);
   const buildings = [];
+  // skyline: far, then near, on both sides of the road
   for (let layer = 0; layer < 2; layer++) {
     const baseY = HORIZON_Y + (layer === 0 ? 4 : 46);
     const scale = layer === 0 ? 0.55 : 1;
@@ -254,8 +268,10 @@ function drawFarScene(ctx, t, w) {
       : (night ? '#191535' : '#a8526f');
     const top = b.baseY - b.bh;
     ctx.fillRect(pxRound(b.bx), pxRound(top), pxRound(b.bw), pxRound(b.bh));
+    // roof detail
     ctx.fillStyle = night ? '#2b2450' : '#b96a80';
     ctx.fillRect(pxRound(b.bx), pxRound(top), pxRound(b.bw), 5);
+    // windows
     const rw = 6, rh = 8;
     for (let x = b.bx + 6; x < b.bx + b.bw - 8; x += 14) {
       for (let y = top + 12; y < b.baseY - 12; y += 16) {
@@ -268,13 +284,54 @@ function drawFarScene(ctx, t, w) {
       }
     }
   }
+  // neon signs on tall posts (night) / shop awnings (sunset)
+  if (w.id === 'night') {
+    const signs = [
+      { x: 60, y: 700, text: 'ARCADE', c: '#ff4f8b' },
+      { x: 860, y: 760, text: 'DINER', c: '#4fe3ff' },
+      { x: 20, y: 940, text: 'TATTOO', c: '#b6ff4f' },
+      { x: 900, y: 1010, text: 'MOTEL', c: '#ffb44f' },
+      { x: 120, y: 1180, text: 'VINYL', c: '#ff6b6b' },
+    ];
+    for (const s of signs) {
+      ctx.save();
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = 'rgba(10,8,20,0.85)';
+      ctx.fillRect(s.x - 8, s.y - 26, 150, 46);
+      ctx.strokeStyle = s.c;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = s.c;
+      ctx.shadowBlur = 18 + 8 * Math.sin(t * 5 + s.x);
+      ctx.strokeRect(s.x - 8, s.y - 26, 150, 46);
+      ctx.restore();
+      pixelText(ctx, s.text, s.x + 67, s.y - 2, 17, s.c, '#0a0814');
+    }
+  } else {
+    // shop fronts along the horizon
+    const shops = [
+      { x: 20, c: '#ffd166', a: '#e85d75' },
+      { x: 300, c: '#8ee3c8', a: '#3d8f9b' },
+      { x: 700, c: '#c9a0ff', a: '#7a4fbf' },
+      { x: 950, c: '#ffb4a2', a: '#c85b62' },
+    ];
+    for (const s of shops) {
+      ctx.fillStyle = s.c;
+      ctx.fillRect(s.x, 640, 120, 70);
+      ctx.fillStyle = s.a;
+      for (let i = 0; i < 5; i++) ctx.fillRect(s.x + i * 24, 640, 12, 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(s.x + 18, 662, 30, 34);
+      ctx.fillRect(s.x + 70, 662, 30, 34);
+    }
+  }
+  // palm trees / lamp posts at the sides of the road
   drawPalm(ctx, 40, 900, 1.5, w);
   drawPalm(ctx, 1010, 830, 1.2, w);
   drawLamp(ctx, 150, 790, w);
   drawLamp(ctx, 930, 760, w);
 }
 
-// props on the sidewalks, drawn after the road so they stay visible
+// props that sit on the sidewalks, drawn after the road so they are visible
 function drawStreetProps(ctx, t, w) {
   if (w.id === 'night') {
     const signs = [
@@ -291,8 +348,10 @@ function drawStreetProps(ctx, t, w) {
       ctx.save();
       ctx.translate(x, s.y);
       ctx.scale(scale, scale);
+      // post
       ctx.fillStyle = '#211b38';
       ctx.fillRect(-5, 20, 10, 120);
+      // box + neon
       ctx.fillStyle = 'rgba(10,8,20,0.92)';
       ctx.fillRect(-70, -34, 140, 58);
       ctx.strokeStyle = s.c;
@@ -304,11 +363,13 @@ function drawStreetProps(ctx, t, w) {
       const fontSize = Math.round(15 * scale) + 3;
       pixelText(ctx, s.text, x, s.y - 6 * scale, fontSize, s.c, '#0a0814');
     }
+    // rain puddle sheen on the road
     ctx.globalAlpha = 0.05;
     ctx.fillStyle = '#b9c6ff';
     ctx.fillRect(0, PAD_Y + 40, W, 6 + 3 * Math.sin(t * 3));
     ctx.globalAlpha = 1;
   } else {
+    // shops with awnings on the sidewalks
     const shops = [
       { y: 810, side: -1, body: '#ffd166', awning: '#e85d75' },
       { y: 1010, side: 1, body: '#8ee3c8', awning: '#3d8f9b' },
@@ -385,13 +446,16 @@ function drawAnimal(ctx, x, y, s, kind, t) {
   ctx.fillStyle = body;
   roundRect(ctx, -26, -34, 52, 38, 10); ctx.fill();
   ctx.beginPath(); ctx.arc(0, -44, 20, 0, Math.PI * 2); ctx.fill();
+  // ears
   ctx.beginPath(); ctx.moveTo(-18, -54); ctx.lineTo(-8, -76); ctx.lineTo(-2, -56); ctx.fill();
   ctx.beginPath(); ctx.moveTo(18, -54); ctx.lineTo(8, -76); ctx.lineTo(2, -56); ctx.fill();
+  // eyes + nose
   ctx.fillStyle = '#20182a';
   ctx.fillRect(-10, -48, 4, 6); ctx.fillRect(6, -48, 4, 6);
   ctx.fillRect(-2, -38, 5, 4);
   ctx.fillStyle = 'rgba(255,120,140,0.6)';
   ctx.fillRect(-16, -40, 5, 4); ctx.fillRect(12, -40, 5, 4);
+  // tail
   ctx.strokeStyle = body;
   ctx.lineWidth = 6;
   ctx.beginPath();
@@ -418,9 +482,11 @@ function drawCar(ctx, x, y, s) {
 }
 
 function drawRoad(ctx, t, w) {
+  // sidewalks
   ctx.fillStyle = w.sidewalk;
   const topL = VP_X - roadHalfWidth(HORIZON_Y + 1), topR = VP_X + roadHalfWidth(HORIZON_Y + 1);
   const botL = VP_X - roadHalfWidth(H), botR = VP_X + roadHalfWidth(H);
+  // left sidewalk region
   ctx.beginPath();
   ctx.moveTo(0, HORIZON_Y); ctx.lineTo(topL, HORIZON_Y); ctx.lineTo(botL - 120, H); ctx.lineTo(-400, H);
   ctx.closePath(); ctx.fill();
@@ -428,6 +494,7 @@ function drawRoad(ctx, t, w) {
   ctx.moveTo(W, HORIZON_Y); ctx.lineTo(topR, HORIZON_Y); ctx.lineTo(botR + 120, H); ctx.lineTo(W + 400, H);
   ctx.closePath(); ctx.fill();
 
+  // two lanes
   for (const lane of ['L', 'R']) {
     ctx.fillStyle = w.id === 'night' ? (lane === 'L' ? '#2b2742' : '#332d4d') : (lane === 'L' ? '#8c4558' : '#3a6f79');
     ctx.beginPath();
@@ -445,6 +512,7 @@ function drawRoad(ctx, t, w) {
     ctx.closePath();
     ctx.fill();
   }
+  // lane edges
   ctx.strokeStyle = w.id === 'night' ? '#cfc7e8' : '#f6e3d3';
   ctx.lineWidth = 5;
   for (const side of [-1, 1]) {
@@ -453,6 +521,7 @@ function drawRoad(ctx, t, w) {
     ctx.lineTo(VP_X + side * roadHalfWidth(H), H);
     ctx.stroke();
   }
+  // centre dashes rushing toward the viewer
   const dashPhase = (t * 1.15) % 0.22;
   ctx.fillStyle = w.id === 'night' ? 'rgba(230,225,255,0.75)' : 'rgba(255,245,230,0.85)';
   for (let k = 0; k < 9; k++) {
@@ -463,6 +532,7 @@ function drawRoad(ctx, t, w) {
     const wdt = 3 + 16 * q * q;
     ctx.fillRect(pxRound(VP_X - wdt / 2), pxRound(y), pxRound(wdt), pxRound(hgt));
   }
+  // kerb stripes
   for (const side of [-1, 1]) {
     ctx.fillStyle = w.id === 'night' ? '#4a4368' : '#d98f6b';
     ctx.beginPath();
@@ -523,6 +593,7 @@ function drawTiles(ctx, t, timeline, w) {
 function drawPads(ctx, t, timeline, w) {
   for (const lane of ['L', 'R']) {
     const p = PAD_POS[lane];
+    // last hit on this lane
     let last = null;
     for (const e of timeline.events) if (e.lane === lane && e.time <= t) last = e;
     const dt = last ? t - last.time : 99;
@@ -530,6 +601,8 @@ function drawPads(ctx, t, timeline, w) {
 
     ctx.save();
     ctx.translate(p.x, p.y);
+    // pad
+    // the pad the foot stands on
     ctx.fillStyle = 'rgba(16,10,26,0.6)';
     ctx.beginPath(); ctx.ellipse(0, 22, 214, 64, 0, 0, Math.PI * 2); ctx.fill();
     const col = lane === 'L' ? w.padL : w.padR;
@@ -541,12 +614,14 @@ function drawPads(ctx, t, timeline, w) {
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.ellipse(0, 0, 200, 58, 0, 0, Math.PI * 2); ctx.stroke();
 
+    // halo rings, like the references
     ctx.strokeStyle = lane === 'L' ? w.ringL : w.ringR;
     ctx.lineWidth = 6;
     ctx.globalAlpha = 0.6;
     ctx.beginPath(); ctx.ellipse(0, 12, 242, 76, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
 
+    // hit ring
     if (flash > 0) {
       const k = 1 - flash;
       ctx.globalAlpha = flash;
@@ -565,13 +640,14 @@ function drawPads(ctx, t, timeline, w) {
 }
 
 // ---------------------------------------------------------------- the shoes
-function drawShoe(ctx, t, timeline, lane, w) {
+function drawShoe(ctx, t, timeline, lane, w, opts) {
   const p = PAD_POS[lane];
   const baseX = p.x + (lane === 'L' ? -14 : 14);
   const baseY = 1742;
   let last = null;
-  timeline.events.forEach((e) => { if (e.lane === lane && e.time <= t) last = e; });
-  let stomp = 0;
+  let lastIdx = 0;
+  timeline.events.forEach((e, i) => { if (e.lane === lane && e.time <= t) { last = e; lastIdx = i; } });
+  let stomp = 0; // 0 rest, 1 full press
   if (last) {
     const dt = t - last.time;
     if (dt < 0.34) stomp = dt < 0.13 ? dt / 0.13 : 1 - (dt - 0.13) / 0.21;
@@ -587,8 +663,11 @@ function drawShoe(ctx, t, timeline, lane, w) {
   ctx.translate(baseX, y);
   ctx.scale(SCALE * squash, SCALE / squash);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath(); ctx.ellipse(0, 76, 132, 30, 0, 0, Math.PI * 2); ctx.fill();
+  if (opts.outline !== false) {
+    // contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath(); ctx.ellipse(0, 76, 132, 30, 0, 0, Math.PI * 2); ctx.fill();
+  }
 
   const skin = lane === 'L' ? w.footL : w.footR;
   const skinDark = lane === 'L'
@@ -596,27 +675,36 @@ function drawShoe(ctx, t, timeline, lane, w) {
     : (w.id === 'night' ? '#a685d8' : '#6fd8c6');
   const ol = '#1b1029';
 
-  ctx.fillStyle = skin;
-  ctx.strokeStyle = ol;
-  ctx.lineWidth = 9;
-  roundRect(ctx, -104, 20, 208, 58, 22); ctx.fill(); ctx.stroke();
-  roundRect(ctx, -108, -44, 216, 76, 26); ctx.fill(); ctx.stroke();
-  for (let i = 0; i < 4; i++) {
-    const tw = 38 - i * 3;
-    const tx = -96 + i * 52;
-    roundRect(ctx, tx, -84 - (i === 0 ? 8 : 0), tw, 46, 14);
-    ctx.fill(); ctx.stroke();
-  }
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  roundRect(ctx, -88, -36, 62, 22, 10); ctx.fill();
-  ctx.fillStyle = skinDark;
-  roundRect(ctx, -96, 44, 192, 16, 8); ctx.fill();
+  const drawFoot = () => {
+    ctx.fillStyle = skin;
+    ctx.strokeStyle = ol;
+    ctx.lineWidth = 9;
+    // sole
+    roundRect(ctx, -104, 20, 208, 58, 22); ctx.fill(); ctx.stroke();
+    // heel/body
+    roundRect(ctx, -108, -44, 216, 76, 26); ctx.fill(); ctx.stroke();
+    // toes
+    for (let i = 0; i < 4; i++) {
+      const tw = 38 - i * 3;
+      const tx = -96 + i * 52;
+      roundRect(ctx, tx, -84 - (i === 0 ? 8 : 0), tw, 46, 14);
+      ctx.fill(); ctx.stroke();
+    }
+    // highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    roundRect(ctx, -88, -36, 62, 22, 10); ctx.fill();
+    ctx.fillStyle = skinDark;
+    roundRect(ctx, -96, 44, 192, 16, 8); ctx.fill();
+  };
+  drawFoot();
 
+  // face on the heel/body
   const blink = (Math.sin(t * 1.3 + (lane === 'L' ? 0 : 2)) > 0.97) ? 0.15 : 1;
   ctx.fillStyle = ol;
   const eyeH = Math.round(16 * blink) + 2;
   ctx.fillRect(-56, -26, 12, eyeH);
   ctx.fillRect(28, -26, 12, eyeH);
+  // mouth: open when happy
   ctx.strokeStyle = ol;
   ctx.lineWidth = 6;
   ctx.beginPath();
@@ -626,10 +714,12 @@ function drawShoe(ctx, t, timeline, lane, w) {
     ctx.moveTo(-22, 4); ctx.lineTo(-2, 4);
   }
   ctx.stroke();
+  // blush
   ctx.fillStyle = 'rgba(255,120,150,0.55)';
   ctx.fillRect(-74, -6, 16, 9);
   ctx.fillRect(50, -6, 16, 9);
-  if (beatPulse > 0.7) {
+  // beat sparkle above the foot
+  if (beatPulse > 0.7 && lane === 'L' || beatPulse > 0.7 && lane === 'R') {
     ctx.globalAlpha = (beatPulse - 0.7) * 2;
     ctx.fillStyle = '#fff';
     ctx.fillRect(-4, -116, 8, 8);
@@ -639,18 +729,20 @@ function drawShoe(ctx, t, timeline, lane, w) {
   }
   ctx.restore();
 
+  // label
   pixelText(ctx, lane === 'L' ? 'LEFT' : 'RIGHT', baseX, 1888, 26, '#fff', '#170f28');
 }
 
 function drawShoes(ctx, t, timeline, w) {
-  drawShoe(ctx, t, timeline, 'L', w);
-  drawShoe(ctx, t, timeline, 'R', w);
+  drawShoe(ctx, t, timeline, 'L', w, {});
+  drawShoe(ctx, t, timeline, 'R', w, {});
 }
 
 // ---------------------------------------------------------------------- HUD
-function drawHud(ctx, t, timeline, w) {
+function drawHud(ctx, t, timeline, w, opts) {
   const { score, combo } = scoreAt(timeline, t);
 
+  // top banner
   ctx.save();
   ctx.fillStyle = 'rgba(20,12,32,0.82)';
   roundRect(ctx, 60, 30, W - 120, 158, 18); ctx.fill();
@@ -664,6 +756,7 @@ function drawHud(ctx, t, timeline, w) {
   pixelText(ctx, title, 540, 82, titleSize, w.id === 'night' ? '#ffd9a0' : '#fff3d0', '#10091f');
   pixelText(ctx, w.artist, 540, 126, 22, '#e9e2ff', '#10091f');
 
+  // music box bar with walking notes
   const barX = 210, barY = 150, barW = 660, barH = 22;
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   roundRect(ctx, barX, barY, barW, barH, 10); ctx.fill();
@@ -679,9 +772,11 @@ function drawHud(ctx, t, timeline, w) {
   }
   pixelText(ctx, w.difficulty, 540, 220, 24, w.id === 'night' ? '#c8b8ff' : '#ffe9b8', '#10091f');
 
+  // score between / under the feet area
   const label = `${score} OF ${timeline.total}`;
   pixelText(ctx, label, 540, 1596, 30, '#fff', '#170f28');
 
+  // combo box
   if (combo >= 2) {
     const pop = clamp(1 - (t - lastEventTime(timeline, t)) / 0.25, 0, 1);
     ctx.save();
@@ -699,6 +794,7 @@ function drawHud(ctx, t, timeline, w) {
     ctx.restore();
   }
 
+  // "+1" popups at the pads
   for (const e of timeline.events) {
     const dt = t - e.time;
     if (dt < 0 || dt > 0.7) continue;
@@ -711,6 +807,7 @@ function drawHud(ctx, t, timeline, w) {
     ctx.restore();
   }
 
+  // flap word on the last hit
   let last = null;
   for (const e of timeline.events) if (e.time <= t) last = e;
   if (last) {
@@ -724,6 +821,7 @@ function drawHud(ctx, t, timeline, w) {
       ctx.globalAlpha = dt > 0.42 ? 1 - (dt - 0.42) / 0.2 : 1;
       ctx.translate(540, 1225 - k * 46);
       ctx.scale(scale, scale);
+      // flap background
       ctx.fillStyle = 'rgba(16,10,26,0.8)';
       const tw = text.length * 24 + 52;
       roundRect(ctx, -tw / 2, -36, tw, 70, 12); ctx.fill();
@@ -749,7 +847,8 @@ function wasBoth(timeline, e) {
   return false;
 }
 
-function drawOverlays(ctx, t, timeline) {
+function drawOverlays(ctx, t, timeline, w) {
+  // countdown before the first beat
   const goAt = 2.6;
   if (t < goAt + 0.7) {
     let text = '';
@@ -770,11 +869,13 @@ function drawOverlays(ctx, t, timeline) {
     pixelText(ctx, text, 0, 0, size, '#fff6c8', '#170f28');
     ctx.restore();
   }
+  // vignette for readability
   const g = ctx.createRadialGradient(540, 1100, 420, 540, 1000, 1250);
   g.addColorStop(0, 'rgba(0,0,0,0)');
   g.addColorStop(1, 'rgba(0,0,0,0.45)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  // end fade
   const fadeOut = clamp((t - (timeline.clipDuration - 0.6)) / 0.6, 0, 1);
   if (fadeOut > 0) {
     ctx.fillStyle = `rgba(0,0,0,${fadeOut})`;
