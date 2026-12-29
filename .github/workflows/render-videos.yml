@@ -1,0 +1,66 @@
+name: Render the two 9:16 videos
+
+# The two MP4s are not stored in git (binary files, ~9 MB each, and the song
+# audio is copyrighted). Run this workflow from the Actions tab with your own
+# song URLs; it renders both videos and commits them to docs/videos/.
+on:
+  workflow_dispatch:
+    inputs:
+      song_1:
+        description: "URL for video 1 (Do I Wanna Know), any URL yt-dlp can read"
+        required: true
+      start_1:
+        description: "Start time in seconds for video 1 (hint, snapped to a beat)"
+        default: "25"
+      song_2:
+        description: "URL for video 2 (High Hopes)"
+        required: true
+      start_2:
+        description: "Start time in seconds for video 2 (hint, snapped to a beat)"
+        default: "170"
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install ffmpeg and yt-dlp
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install --quiet yt-dlp
+      - name: Install node deps
+        run: npm install
+      - name: Download songs
+        env:
+          SONG_1: ${{ inputs.song_1 }}
+          SONG_2: ${{ inputs.song_2 }}
+        run: |
+          mkdir -p work/audio
+          python3 -m yt_dlp -x --audio-format wav -o "work/audio/song1.%(ext)s" "$SONG_1"
+          python3 -m yt_dlp -x --audio-format wav -o "work/audio/song2.%(ext)s" "$SONG_2"
+      - name: Render video 1 (night)
+        env:
+          START_1: ${{ inputs.start_1 }}
+        run: |
+          node tools/render-video.mjs --song work/audio/song1.wav --start "$START_1" --dur 50 \
+            --world night --out docs/videos/taptoebeats-do-i-wanna-know-night.mp4
+      - name: Render video 2 (sunset)
+        env:
+          START_2: ${{ inputs.start_2 }}
+        run: |
+          node tools/render-video.mjs --song work/audio/song2.wav --start "$START_2" --dur 50 \
+            --world sunset --out docs/videos/taptoebeats-high-hopes-sunset.mp4
+      - name: Commit videos
+        run: |
+          git config user.name "taptoebeats-bot"
+          git config user.email "taptoebeats-bot@users.noreply.github.com"
+          git add docs/videos
+          git commit -m "Render the two 9:16 videos" || echo "nothing to commit"
+          git push
