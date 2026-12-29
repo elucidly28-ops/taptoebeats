@@ -66,6 +66,18 @@ export function roadHalfWidth(y) {
   return 74 + (1180 - 74) * p;
 }
 
+export function laneX(lane, y) {
+  const hw = roadHalfWidth(y);
+  const left = VP_X - hw, right = VP_X + hw;
+  return lane === 'L' ? (left + VP_X) / 2 : (VP_X + right) / 2;
+}
+
+export const PAD_X = { L: 262, R: 818 };
+export const PAD_POS = {
+  L: { x: PAD_X.L, y: PAD_Y },
+  R: { x: PAD_X.R, y: PAD_Y },
+};
+
 // pixel text with chunky outline
 export function pixelText(ctx, text, x, y, size, fill, outline = '#10091f', align = 'center', outlineSize = null) {
   ctx.save();
@@ -147,14 +159,12 @@ function drawSky(ctx, t, w) {
 
   const rnd = mulberry32(w.id === 'night' ? 1234 : 99);
   if (w.id === 'night') {
-    // stars
     for (let i = 0; i < 150; i++) {
       const x = rnd() * W, y = rnd() * (HORIZON_Y - 40), s = rnd() < 0.85 ? 2 : 3;
       const tw = 0.55 + 0.45 * Math.sin(t * 2.2 + i);
       ctx.fillStyle = `rgba(255,255,255,${(0.25 + 0.5 * rnd()) * tw})`;
       ctx.fillRect(pxRound(x), pxRound(y), s, s);
     }
-    // moon
     ctx.save();
     ctx.fillStyle = '#fdf6d8';
     ctx.shadowColor = 'rgba(253,246,216,0.65)';
@@ -165,7 +175,6 @@ function drawSky(ctx, t, w) {
     ctx.beginPath(); ctx.arc(170, 282, 14, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(206, 320, 10, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(200, 268, 7, 0, Math.PI * 2); ctx.fill();
-    // rain
     const rr = mulberry32(7);
     ctx.strokeStyle = 'rgba(190,205,255,0.35)';
     ctx.lineWidth = 2;
@@ -179,7 +188,6 @@ function drawSky(ctx, t, w) {
       ctx.stroke();
     }
   } else {
-    // sun with stripes
     const sx = 800, sy = 330, sr = 175;
     const gSun = ctx.createLinearGradient(0, sy - sr, 0, sy + sr);
     gSun.addColorStop(0, '#fff0a8');
@@ -194,7 +202,6 @@ function drawSky(ctx, t, w) {
       ctx.fillRect(sx - sr, yy + 3, sr * 2, 4 + i * 2.2);
     }
     ctx.restore();
-    // clouds
     const cr = mulberry32(31);
     for (let i = 0; i < 9; i++) {
       const cx = cr() * W, cy = 90 + cr() * 330, cw = 90 + cr() * 130;
@@ -205,7 +212,6 @@ function drawSky(ctx, t, w) {
         ctx.fill();
       }
     }
-    // birds
     ctx.strokeStyle = 'rgba(80,40,60,0.55)';
     ctx.lineWidth = 3;
     for (let i = 0; i < 4; i++) {
