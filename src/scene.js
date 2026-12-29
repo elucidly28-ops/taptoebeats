@@ -491,10 +491,18 @@ function drawTiles(ctx, t, timeline, w) {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.scale(p.scale, p.scale);
-    if (p.q > 0.86) ctx.globalAlpha = Math.max(0, (1 - p.q) / 0.14);
+    // fade out just before the foot so the tile never sits on the face
+    const fade = p.q > 0.94 ? Math.max(0, (1 - p.q) / 0.06) : 1;
+    const col = e.lane === 'L' ? w.padL : w.padR;
+    // soft coloured halo behind the plate (never white, so it reads as glow)
+    ctx.globalAlpha = fade * (0.22 + 0.1 * Math.sin(t * 12));
+    ctx.fillStyle = col;
+    roundRect(ctx, -100, -70, 200, 90, 22); ctx.fill();
+    ctx.globalAlpha = fade;
+    // shadow
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     roundRect(ctx, -46, -16, 92, 30, 12); ctx.fill();
-    const col = e.lane === 'L' ? w.padL : w.padR;
+    // plate
     ctx.fillStyle = col;
     roundRect(ctx, -88, -56, 176, 58, 14); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -502,10 +510,11 @@ function drawTiles(ctx, t, timeline, w) {
     ctx.strokeStyle = 'rgba(20,12,30,0.9)';
     ctx.lineWidth = 6;
     roundRect(ctx, -88, -56, 176, 58, 14); ctx.stroke();
+    // light streak on the plate top, while it travels
     if (moving) {
-      ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 12);
+      ctx.globalAlpha = fade * 0.5;
       ctx.fillStyle = '#fff';
-      roundRect(ctx, -80, -48, 160, 40, 8); ctx.fill();
+      roundRect(ctx, -74, -50, 148, 12, 6); ctx.fill();
     }
     ctx.restore();
   }
